@@ -8,15 +8,15 @@ import { fileURLToPath } from "node:url";
 // approves or returns a person's approval request, and the other checks here read only its format
 // and metadata. These pin the rules whose loss would make an agent decide without the person's
 // consent, decide a request twice, or send the opposite decision while the first may still take
-// effect (U-14, F-126). Each rule is pinned by the exact sentences quoted below, taken from steps 4
-// and 5 of "Approve or return WP-04 bills", its examples, the reconnect bullet and the WP-05
+// effect (U-14, F-126). Each rule is pinned by the exact sentences quoted below, taken from steps
+// 2, 4 and 5 of "Approve or return WP-04 bills", its examples, the reconnect bullet and the WP-05
 // bullets, so deleting or rewriting one of them fails here. Not every sentence of SKILL.md that
 // restates a rule is quoted: a restatement left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
 // (Codex's PR #12 mutants among them), anywhere in SKILL.md. A contradiction added in other words
 // passes them; they do not prove that no sentence says the opposite. A correct new sentence that
-// happens to match one of them fails too: reword it or narrow the pattern. Rewording a pinned sentence
-// is fine: update the pin and keep the rule.
+// matches one of those patterns fails too: reword it or narrow the pattern. Rewording a pinned
+// sentence is fine: update the pin and keep the rule.
 // The facts behind the rules are platform-core's: a request's version goes up only as it stops
 // being pending (data-foundation approval-endings.ts endApprovalRequestInTx), and a conflict can
 // come back for a request still pending at the listed version (approvals.ts: a WP-05 transaction
