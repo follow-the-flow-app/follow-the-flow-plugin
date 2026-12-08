@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 // deleting or rewriting one of them fails here. Not every sentence of SKILL.md that
 // restates a rule is quoted: a restatement left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
-// (Codex's PR #12 mutants among them), anywhere in SKILL.md. A contradiction added in other words
+// (Codex's PR #12 mutants among them), anywhere in SKILL.md (U-37's `fix ... with` check only in
+// the `rule_violation` bullet). A contradiction added in other words
 // passes them; they do not prove that no sentence says the opposite. A correct new sentence that
 // matches one of those patterns fails too: reword it or narrow the pattern. Rewording a pinned
 // sentence is fine: update the pin and keep the rule.
