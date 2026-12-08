@@ -160,3 +160,62 @@ test("after reconnecting, a different decision or reason is not sent while the f
   );
   assert.doesNotMatch(skill, /different decision or reason, send/i);
 });
+
+// U-37 (plugin PR #13 Codex #1, #3; F-182). The facts are platform-core's at 161d7fd4 and
+// mcp-server's at 21007795. A decide answers `rule_violation` with no details: refusals.ts maps C's
+// RuleViolationError without them, and data-foundation approvals.ts throws it only on an approval,
+// by the person who sent the request (excludedDeciders: requesterOf) or for a Run that has ended
+// (assertRunNotEnded); mcp-server tools.ts passes only the code. One WP-05 run takes the handled
+// lines `auto`, then `approval`, then `work_item` (step-operations.ts plan, step-list.ts), up to
+// 200. A statement cursor opens only under the filters it was issued with (domain-query.ts
+// CursorScope), else invalid_input; mcp-server's listBankStatements description says the same.
+const ruleViolation = lineStarting("   - **`rule_violation`.**");
+const invalidInput = lineStarting("   - **`invalid_input`** (or another refusal with `details`).");
+const wp05Start = lineStarting("   In everything WP-05 shows,");
+const findStatement = lineStarting("1. **Find the statement.**");
+const wp05Report = lineStarting("5. **Report the result.**");
+
+test("a rule_violation has no field to fix, and its next step comes only from a confirmed state", () => {
+  assert.ok(
+    ruleViolation.includes(
+      "It has no `details`: a rule refused the decision and there is no field to fix, so do not ask the person to change one, and do not send the same decision again.",
+    ),
+  );
+  assert.ok(
+    ruleViolation.includes(
+      "Name a next step only from what you can confirm:",
+    ),
+  );
+  assert.ok(
+    ruleViolation.includes(
+      "If you do not find it, or a page or the run check fails, say you cannot tell why it was refused, and do not decide it again.",
+    ),
+  );
+  assert.ok(invalidInput.includes("Say which field and why, as the `details` give them"));
+  assert.doesNotMatch(skill, /`invalid_input`, `rule_violation`/);
+  assert.doesNotMatch(skill, /`rule_violation`[^\n]*fix (it|the field)/i);
+});
+
+test("one WP-05 run takes the auto, then approval, then work_item lines, not the earliest by booking date", () => {
+  assert.ok(
+    wp05Start.includes(
+      "One run handles at most 200 of these lines, the `auto` lines first, then the `approval` lines, then the `work_item` lines, which is not the order the preview lists them in:",
+    ),
+  );
+  assert.ok(
+    wp05Report.includes(
+      "running WP-05 again on the same statement takes its lines again in that order, counting from the start, not from where this run stopped:",
+    ),
+  );
+  assert.doesNotMatch(skill, /200 of these lines by booking date/);
+  assert.doesNotMatch(skill, /starts again from the earliest lines/);
+});
+
+test("a statement cursor goes only with the filters of its first page", () => {
+  assert.ok(
+    findStatement.includes(
+      "the cursor holds the filters it was issued with: a cursor sent with other filters, or without them, is refused as `invalid_input`; then list again from the first page",
+    ),
+  );
+  assert.doesNotMatch(skill, /cursor alone lists/);
+});
