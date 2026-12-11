@@ -30,8 +30,11 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const skillDir = path.join(root, "skills/run-workflow-products");
 const skill = await readFile(path.join(skillDir, "SKILL.md"), "utf8");
-/** Every entry of references/, whatever its kind; only the .md files are read below. */
-const referenceEntries = (await readdir(path.join(skillDir, "references"))).sort();
+/**
+ * Every entry of references/, whatever its kind, except dot files such as a Finder .DS_Store; only
+ * the .md files are read below.
+ */
+const referenceEntries = (await readdir(path.join(skillDir, "references"))).filter((n) => !n.startsWith(".")).sort();
 /** [path relative to the skill, text]: SKILL.md, then each .md file in references/ by name. */
 const sources = [
   ["SKILL.md", skill],
@@ -41,7 +44,7 @@ const sources = [
       .map(async (n) => [`references/${n}`, await readFile(path.join(skillDir, "references", n), "utf8")]),
   )),
 ];
-/** SKILL.md and its references as one text: the checks against the opposite read all of it. */
+/** SKILL.md and its references as one text: the checks that a wording is absent (`doesNotMatch`) read all of it. */
 const guidance = sources.map(([, text]) => text).join("\n");
 const guidanceLines = guidance.split("\n");
 
@@ -256,13 +259,14 @@ test("a statement cursor goes only with the filters of its first page", () => {
 // U-17 (W-18): a WP that has its own guide keeps it in one file in references/, read on demand, and
 // SKILL.md keeps the shared flow and links each guide. The sections keep their headings, so a
 // section quoted by name ("Approve or return WP-04 bills" step 1) still names one heading, now in a
-// reference file.
+// reference file. These tests also pin the two sentences of SKILL.md's guide list that send WP-05's
+// approvals to wp04.md's steps.
 const REFERENCES = {
   "references/wp04.md": "## Approve or return WP-04 bills",
   "references/wp05.md": "## Write off receivables with WP-05",
 };
 
-test("each WP section lives in its own reference file that SKILL.md links", () => {
+test("each WP section lives in its own reference file, listed in REFERENCES", () => {
   for (const [file, heading] of Object.entries(REFERENCES)) {
     const text = sources.find(([name]) => name === file)?.[1];
     assert.ok(text !== undefined, `${file} exists`);
@@ -279,7 +283,7 @@ test("each WP section lives in its own reference file that SKILL.md links", () =
     Object.keys(REFERENCES)
       .map((f) => path.basename(f))
       .sort(),
-    "every entry in references/ is a guide SKILL.md links",
+    "every entry in references/ is a guide listed in REFERENCES",
   );
 });
 
@@ -309,6 +313,8 @@ test("SKILL.md sends WP-05's approvals to wp04.md's steps", () => {
  * Quoted names that name no heading or bold item, each with where it is. Each was moved byte for
  * byte from SKILL.md (U-17 moves the guides without rewording them, Q-21), so it is listed here
  * rather than fixed; rewording it belongs to the guidance's owner. Remove a line once it is fixed.
+ * A quote that is speech, not a section name, can match the pattern too: reword the words after it,
+ * or list it here with the reason.
  */
 const KNOWN_DANGLING = {
   // references/wp05.md:5 (8dfd35b SKILL.md:126): step 4 has no item by that name.
@@ -323,6 +329,10 @@ test("every name quoted with what follows it is exactly one heading, or one bold
   for (const [name, file] of Object.entries(KNOWN_DANGLING)) {
     assert.ok(quoted.has(name), `${JSON.stringify(name)} is still quoted; remove it from KNOWN_DANGLING`);
     assert.ok(sources.find(([n]) => n === file)?.[1].includes(`"${name}"`), `${JSON.stringify(name)} is in ${file}`);
+    const resolves =
+      guidanceLines.some((l) => /^#{2,3} /.test(l) && l.replace(/^#+ /, "") === name) ||
+      guidance.includes(`**${name}.**`);
+    assert.ok(!resolves, `${JSON.stringify(name)} now names a heading or bold item; remove it from KNOWN_DANGLING`);
   }
   for (const name of quoted) {
     if (name in KNOWN_DANGLING) continue;
