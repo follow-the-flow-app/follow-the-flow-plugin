@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "app.follow-the-flow/follow-the-flow-mcp-server",
   "title": "Follow The Flow MCP Server",
-  "description": "Follow The Flow's remote MCP server: who you are, which workflow products you can use, and their runs.",
+  "description": "Follow The Flow MCP server: who you are, workflow products and runs, approvals, bank statements.",
   "version": "1.0.0",
   "websiteUrl": "https://github.com/follow-the-flow-app/follow-the-flow-plugin#readme",
   "repository": {
