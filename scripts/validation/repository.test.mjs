@@ -281,6 +281,8 @@ const BROKEN = [
   [".claude-plugin/marketplace.json", (j) => delete j.plugins[0].category, 'category must be "productivity"'],
   [".claude-plugin/marketplace.json", (j) => (j.plugins[0].category = "other"), 'category must be "productivity"'],
   ["server.json", (j) => delete j.description, "server.json needs description"],
+  // MCP registry server.schema.json 2025-12-11: description maxLength 100 (U-17, F-148).
+  ["server.json", (j) => (j.description = "x".repeat(101)), "server.json description must be at most 100 characters, found 101"],
 ];
 
 /** Endpoints that are not https://<host>/v<n>/mcp, though a pattern on the raw string could pass them. */
@@ -328,6 +330,14 @@ test("the missing owner email is a warning, not an error (I spec §9.3)", async 
   assert.ok(
     warnings.some((w) => w.includes("owner has no email")),
     warnings.join("\n"),
+  );
+});
+
+test("a server.json description of exactly 100 characters is not an error", async () => {
+  const errors = await errorsOf((dir) => rewrite(dir, "server.json", (j) => (j.description = "x".repeat(100))));
+  assert.deepEqual(
+    errors.filter((e) => e.includes("description")),
+    [],
   );
 });
 
