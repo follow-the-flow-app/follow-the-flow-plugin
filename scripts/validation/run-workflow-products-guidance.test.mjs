@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// The decide guidance in skills/run-workflow-products/SKILL.md is what an agent follows when it
+// The decide guidance in skills/run-workflow-products/ (SKILL.md and its references/wp04.md and
+// references/wp05.md) is what an agent follows when it
 // approves or returns a person's approval request, and the other checks here read only its format
 // and metadata. These pin the rules whose loss would make an agent decide without the person's
 // consent, decide a request twice, or send the opposite decision while the first may still take
@@ -12,10 +13,10 @@ import { fileURLToPath } from "node:url";
 // wrongly, or mispredict which WP-05 lines a run takes (U-37, F-182). Each rule is pinned by the
 // exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills", its
 // examples, the reconnect bullet, and WP-05 steps 1, 3 (closing paragraph), 4 (bullets) and 5, so
-// deleting or rewriting one of them fails here. Not every sentence of SKILL.md that
+// deleting or rewriting one of them fails here. Not every sentence of these files that
 // restates a rule is quoted: a restatement left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
-// (Codex's PR #12 mutants among them), anywhere in SKILL.md (U-37's `fix ... with` check only in
+// (Codex's PR #12 mutants among them), anywhere in SKILL.md or its references (U-37's `fix ... with` check only in
 // the `rule_violation` bullet). A contradiction added in other words
 // passes them; they do not prove that no sentence says the opposite. A correct new sentence that
 // matches one of those patterns fails too: reword it or narrow the pattern. Rewording a pinned
@@ -27,19 +28,30 @@ import { fileURLToPath } from "node:url";
 // description says the same.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const skill = await readFile(path.join(root, "skills/run-workflow-products/SKILL.md"), "utf8");
-const lines = skill.split("\n");
+const skillDir = path.join(root, "skills/run-workflow-products");
+const skill = await readFile(path.join(skillDir, "SKILL.md"), "utf8");
+/** SKILL.md, then each file in references/ by name: the anchors below may sit in any of them. */
+const referenceFiles = await readdir(path.join(skillDir, "references")).then(
+  (names) => names.filter((n) => n.endsWith(".md")).sort(),
+  (error) => (error.code === "ENOENT" ? [] : Promise.reject(error)),
+);
+const guidance = [
+  skill,
+  ...(await Promise.all(referenceFiles.map((n) => readFile(path.join(skillDir, "references", n), "utf8")))),
+].join("\n");
+const guidanceLines = guidance.split("\n");
 
 /**
- * The one line that starts with `start` (each paragraph and list item is one line in this file).
+ * The one line of SKILL.md or its references that starts with `start` (each paragraph and list
+ * item is one line in these files).
  * It throws when the item's opening words changed, or the item was deleted or duplicated: fix the
- * anchor, or restore the rule if the item was removed. If SKILL.md is ever hard-wrapped, this
+ * anchor, or restore the rule if the item was removed. If one of them is ever hard-wrapped, this
  * returns only the item's first line and the pinned sentences below stop matching: unwrap the
  * file, do not shorten the pins.
  */
 function lineStarting(start) {
-  const found = lines.filter((l) => l.startsWith(start));
-  assert.equal(found.length, 1, `exactly one line of SKILL.md starts with ${JSON.stringify(start)}`);
+  const found = guidanceLines.filter((l) => l.startsWith(start));
+  assert.equal(found.length, 1, `exactly one line of SKILL.md or its references starts with ${JSON.stringify(start)}`);
   return found[0];
 }
 
@@ -59,8 +71,8 @@ test("a pending request keeps the version the list answered", () => {
       "A request's `version` changes only when it stops being pending, so a pending request is still at the `version` the list answered.",
     ),
   );
-  assert.doesNotMatch(skill, /pending request (may|can|might) change (its )?`?version`?/i);
-  assert.doesNotMatch(skill, /`?pending`? at (an?other|a different|a new) `?version`?/i);
+  assert.doesNotMatch(guidance, /pending request (may|can|might) change (its )?`?version`?/i);
+  assert.doesNotMatch(guidance, /`?pending`? at (an?other|a different|a new) `?version`?/i);
 });
 
 test("while a decision's outcome is unknown, nothing but the same decision is sent", () => {
@@ -108,7 +120,7 @@ test("a listing that still shows the request pending does not end an unknown out
       "Only these do: a listing that shows the request decided, or an answer to the same decision sent again with the same `commandId`.",
     ),
   );
-  assert.doesNotMatch(skill, /`pending` (ends|resolves|confirms) (it|the unknown)/i);
+  assert.doesNotMatch(guidance, /`pending` (ends|resolves|confirms) (it|the unknown)/i);
 });
 
 test("a refusal on a resend is an unknown outcome, not a first send's refusal", () => {
@@ -134,7 +146,7 @@ test("a conflict on a request no longer pending is not decided again", () => {
       "so you tell them someone else already decided it and do not decide it again.",
     ),
   );
-  assert.doesNotMatch(skill, /no longer shows `pending`, (decide|send)/i);
+  assert.doesNotMatch(guidance, /no longer shows `pending`, (decide|send)/i);
 });
 
 test("a conflict on a request still pending is decided again only with the person's new yes", () => {
@@ -143,7 +155,7 @@ test("a conflict on a request still pending is decided again only with the perso
       "If it still shows `pending`, tell the person it could not be decided as sent, and decide again only with their new yes, using the `version` the list answered and a new `commandId`.",
     ),
   );
-  assert.doesNotMatch(skill, /decide (it )?again (immediately|at once|right away|without)/i);
+  assert.doesNotMatch(guidance, /decide (it )?again (immediately|at once|right away|without)/i);
 });
 
 test("after reconnecting, a different decision or reason is not sent while the first may take effect", () => {
@@ -161,7 +173,7 @@ test("after reconnecting, a different decision or reason is not sent while the f
       "if you do not find it or a page fails, say its state is unknown and send nothing.",
     ),
   );
-  assert.doesNotMatch(skill, /different decision or reason, send/i);
+  assert.doesNotMatch(guidance, /different decision or reason, send/i);
 });
 
 // U-37 (plugin PR #13 Codex #1, #3; F-182). The facts are platform-core's at 161d7fd4 and
@@ -202,7 +214,7 @@ test("a rule_violation has no field to fix, and its next step comes only from a 
     ),
   );
   assert.ok(invalidInput.includes("Say which field and why, as the `details` give them"));
-  assert.doesNotMatch(skill, /`invalid_input`, `rule_violation`/);
+  assert.doesNotMatch(guidance, /`invalid_input`, `rule_violation`/);
   assert.doesNotMatch(ruleViolation, /fix (it|the field) with/i);
 });
 
@@ -217,8 +229,8 @@ test("one WP-05 run takes the auto, then approval, then work_item lines, not the
       "running WP-05 again on the same statement takes its lines again in the order step 3 says (`auto`, then `approval`, then `work_item`), counting from the start, not from where this run stopped:",
     ),
   );
-  assert.doesNotMatch(skill, /200[^.]*booking date/);
-  assert.doesNotMatch(skill, /starts again from the earliest lines/);
+  assert.doesNotMatch(guidance, /200[^.]*booking date/);
+  assert.doesNotMatch(guidance, /starts again from the earliest lines/);
 });
 
 test("a statement cursor goes only with the filters of its first page", () => {
@@ -227,5 +239,42 @@ test("a statement cursor goes only with the filters of its first page", () => {
       "the cursor holds the filters it was issued with: a cursor sent with other filters, or without them, is refused as `invalid_input`; then list again from the first page, with the filters you mean)",
     ),
   );
-  assert.doesNotMatch(skill, /cursor alone lists/);
+  assert.doesNotMatch(guidance, /cursor alone lists/);
+});
+
+// U-17 (W-18): each WP's guide is its own file in references/, read on demand, and SKILL.md keeps
+// the shared flow and links each guide. The sections keep their headings, so a section quoted by
+// name ("Approve or return WP-04 bills" step 1) still names one heading, now in a reference file.
+const REFERENCES = {
+  "references/wp04.md": "## Approve or return WP-04 bills",
+  "references/wp05.md": "## Write off receivables with WP-05",
+};
+
+test("each WP section lives in its own reference file that SKILL.md links", async () => {
+  for (const [file, heading] of Object.entries(REFERENCES)) {
+    const text = await readFile(path.join(skillDir, file), "utf8");
+    assert.equal(text.split("\n")[0], heading, `${file} starts with ${heading}`);
+    assert.ok(skill.includes(`(${file})`), `SKILL.md links ${file}`);
+    assert.ok(!skill.split("\n").includes(heading), `SKILL.md no longer holds ${heading}`);
+  }
+  assert.deepEqual(
+    referenceFiles,
+    Object.keys(REFERENCES)
+      .map((f) => path.basename(f))
+      .sort(),
+    "every file in references/ is one SKILL.md links",
+  );
+});
+
+test("every section another section quotes by name is a heading in exactly one file", () => {
+  const quoted = new Set([...guidance.matchAll(/"([A-Z][^"]+)"(?= step| says|\)|,| and)/g)].map((m) => m[1]));
+  assert.ok(quoted.size > 0, "the quoted-name pattern still finds names");
+  for (const name of quoted) {
+    const headings = guidanceLines.filter((l) => /^#{2,3} /.test(l) && l.replace(/^#+ /, "") === name);
+    const label = guidance.includes(`**${name}.**`);
+    assert.ok(
+      headings.length === 1 || (headings.length === 0 && label),
+      `${JSON.stringify(name)} is exactly one heading, or a bold item`,
+    );
+  }
 });
