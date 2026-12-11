@@ -8,12 +8,15 @@ import { fileURLToPath } from "node:url";
 // approves or returns a person's approval request, and the other checks here read only its format
 // and metadata. These pin the rules whose loss would make an agent decide without the person's
 // consent, decide a request twice, or send the opposite decision while the first may still take
-// effect (U-14, F-126). Each rule is pinned by the exact sentences quoted below, taken from steps
-// 2, 4 and 5 of "Approve or return WP-04 bills", its examples, the reconnect bullet and the WP-05
-// bullets, so deleting or rewriting one of them fails here. Not every sentence of SKILL.md that
+// effect (U-14, F-126), or tell the person a wrong next step after a refusal, page bank statements
+// wrongly, or mispredict which WP-05 lines a run takes (U-37, F-182). Each rule is pinned by the
+// exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills", its
+// examples, the reconnect bullet, and WP-05 steps 1, 3 (closing paragraph), 4 (bullets) and 5, so
+// deleting or rewriting one of them fails here. Not every sentence of SKILL.md that
 // restates a rule is quoted: a restatement left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
-// (Codex's PR #12 mutants among them), anywhere in SKILL.md. A contradiction added in other words
+// (Codex's PR #12 mutants among them), anywhere in SKILL.md (U-37's `fix ... with` check only in
+// the `rule_violation` bullet). A contradiction added in other words
 // passes them; they do not prove that no sentence says the opposite. A correct new sentence that
 // matches one of those patterns fails too: reword it or narrow the pattern. Rewording a pinned
 // sentence is fine: update the pin and keep the rule.
@@ -159,4 +162,70 @@ test("after reconnecting, a different decision or reason is not sent while the f
     ),
   );
   assert.doesNotMatch(skill, /different decision or reason, send/i);
+});
+
+// U-37 (plugin PR #13 Codex #1, #3; F-182). The facts are platform-core's at 161d7fd4 and
+// mcp-server's at 21007795. A decide answers `rule_violation` with no details: refusals.ts maps C's
+// RuleViolationError without them, and data-foundation approvals.ts throws it only on an approval,
+// by the person who sent the request (excludedDeciders: requesterOf) or for a Run that has ended
+// (assertRunNotEnded); with no details, mcp-server tools.ts passes only the code. One WP-05 run takes the handled
+// lines `auto`, then `approval`, then `work_item` (step-operations.ts plan, step-list.ts), up to
+// 200. A statement cursor opens only under the filters it was issued with (domain-query.ts
+// CursorScope), else invalid_input; mcp-server's listBankStatements description says the same.
+const ruleViolation = lineStarting("   - **`rule_violation`.**");
+const invalidInput = lineStarting("   - **`invalid_input`** (or another refusal with `details`).");
+const wp05Start = lineStarting("   In everything WP-05 shows,");
+const findStatement = lineStarting("1. **Find the statement.**");
+const wp05Report = lineStarting("5. **Report the result.**");
+
+test("a rule_violation has no field to fix, and its next step comes only from a confirmed state", () => {
+  assert.ok(
+    ruleViolation.includes(
+      "It has no `details`: a rule refused the decision and there is no field to fix, so do not ask the person to change one, and do not send the same decision again.",
+    ),
+  );
+  assert.ok(ruleViolation.includes("Name a next step only from what you can confirm:"));
+  assert.ok(ruleViolation.includes("neither stops a return."));
+  assert.ok(
+    ruleViolation.includes(
+      "say the run has ended, so the request can now only be returned, and return it only with their yes and a reason.",
+    ),
+  );
+  assert.ok(
+    ruleViolation.includes(
+      "If it still shows `pending` and its run has not ended, the rule was the first one: say they started the run that sent it, so another owner or an admin has to approve it, or they can return it.",
+    ),
+  );
+  assert.ok(
+    ruleViolation.includes(
+      "If you do not find it, or a page or the run check fails, say you cannot tell why it was refused, and do not decide it again.",
+    ),
+  );
+  assert.ok(invalidInput.includes("Say which field and why, as the `details` give them"));
+  assert.doesNotMatch(skill, /`invalid_input`, `rule_violation`/);
+  assert.doesNotMatch(ruleViolation, /fix (it|the field) with/i);
+});
+
+test("one WP-05 run takes the auto, then approval, then work_item lines, not the earliest by booking date", () => {
+  assert.ok(
+    wp05Start.includes(
+      "One run handles at most 200 of these lines, the `auto` lines first, then the `approval` lines, then the `work_item` lines, which is not the order the preview lists them in:",
+    ),
+  );
+  assert.ok(
+    wp05Report.includes(
+      "running WP-05 again on the same statement takes its lines again in the order step 3 says (`auto`, then `approval`, then `work_item`), counting from the start, not from where this run stopped:",
+    ),
+  );
+  assert.doesNotMatch(skill, /200[^.]*booking date/);
+  assert.doesNotMatch(skill, /starts again from the earliest lines/);
+});
+
+test("a statement cursor goes only with the filters of its first page", () => {
+  assert.ok(
+    findStatement.includes(
+      "the cursor holds the filters it was issued with: a cursor sent with other filters, or without them, is refused as `invalid_input`; then list again from the first page, with the filters you mean)",
+    ),
+  );
+  assert.doesNotMatch(skill, /cursor alone lists/);
 });
