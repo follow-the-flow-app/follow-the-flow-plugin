@@ -333,13 +333,19 @@ test("the missing owner email is a warning, not an error (I spec §9.3)", async 
   );
 });
 
-test("a server.json description of exactly 100 characters is not an error", async () => {
-  const errors = await errorsOf((dir) => rewrite(dir, "server.json", (j) => (j.description = "x".repeat(100))));
-  assert.deepEqual(
-    errors.filter((e) => e.includes("description")),
-    [],
-  );
-});
+for (const [what, description] of [
+  ["100 characters", "x".repeat(100)],
+  // 100 code points, 101 UTF-16 units: the schema counts the former.
+  ["100 characters, one outside the BMP", `${"x".repeat(99)}\u{1F4C4}`],
+]) {
+  test(`a server.json description of ${what} is not an error`, async () => {
+    const errors = await errorsOf((dir) => rewrite(dir, "server.json", (j) => (j.description = description)));
+    assert.deepEqual(
+      errors.filter((e) => e.includes("description")),
+      [],
+    );
+  });
+}
 
 for (const [file, change, word] of BROKEN) {
   test(`${file}: ${change.toString()} is an error naming "${word}"`, async () => {

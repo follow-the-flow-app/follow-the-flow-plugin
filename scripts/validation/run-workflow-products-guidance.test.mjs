@@ -30,40 +30,51 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const skillDir = path.join(root, "skills/run-workflow-products");
 const skill = await readFile(path.join(skillDir, "SKILL.md"), "utf8");
-/** SKILL.md, then each file in references/ by name: the anchors below may sit in any of them. */
-const referenceFiles = await readdir(path.join(skillDir, "references")).then(
-  (names) => names.filter((n) => n.endsWith(".md")).sort(),
-  (error) => (error.code === "ENOENT" ? [] : Promise.reject(error)),
-);
-const guidance = [
-  skill,
-  ...(await Promise.all(referenceFiles.map((n) => readFile(path.join(skillDir, "references", n), "utf8")))),
-].join("\n");
+/** Every entry of references/, whatever its kind; only the .md files are read below. */
+const referenceEntries = (await readdir(path.join(skillDir, "references"))).sort();
+/** [path relative to the skill, text]: SKILL.md, then each .md file in references/ by name. */
+const sources = [
+  ["SKILL.md", skill],
+  ...(await Promise.all(
+    referenceEntries
+      .filter((n) => n.endsWith(".md"))
+      .map(async (n) => [`references/${n}`, await readFile(path.join(skillDir, "references", n), "utf8")]),
+  )),
+];
+/** SKILL.md and its references as one text: the checks against the opposite read all of it. */
+const guidance = sources.map(([, text]) => text).join("\n");
 const guidanceLines = guidance.split("\n");
 
 /**
  * The one line of SKILL.md or its references that starts with `start` (each paragraph and list
- * item is one line in these files).
- * It throws when the item's opening words changed, or the item was deleted or duplicated: fix the
- * anchor, or restore the rule if the item was removed. If one of them is ever hard-wrapped, this
- * returns only the item's first line and the pinned sentences below stop matching: unwrap the
- * file, do not shorten the pins.
+ * item is one line in these files), which must be in `file`: a rule moved into another guide is
+ * one an agent reading the right guide no longer sees.
+ * It throws when the item's opening words changed, or the item was deleted, duplicated or moved to
+ * another file: fix the anchor, or restore the rule if the item was removed. If one of them is ever
+ * hard-wrapped, this returns only the item's first line and the pinned sentences below stop
+ * matching: unwrap the file, do not shorten the pins.
  */
-function lineStarting(start) {
-  const found = guidanceLines.filter((l) => l.startsWith(start));
+function lineStarting(start, file) {
+  const found = sources.flatMap(([name, text]) =>
+    text
+      .split("\n")
+      .filter((l) => l.startsWith(start))
+      .map((l) => [name, l]),
+  );
   assert.equal(found.length, 1, `exactly one line of SKILL.md or its references starts with ${JSON.stringify(start)}`);
-  return found[0];
+  assert.equal(found[0][0], file, `the line starting with ${JSON.stringify(start)} is in ${file}`);
+  return found[0][1];
 }
 
-const decide = lineStarting("4. **Decide.**");
-const tell = lineStarting("5. **Tell the person what happened**");
-const conflict = lineStarting("   - **`conflict`.**");
-const reconnect = lineStarting("- On a retry after a start, cancel or decide that did not answer");
-const conflictExample = lineStarting("- The call answers `conflict`.");
-const timeoutExample = lineStarting("- The first call times out.");
-const wp04Yes = lineStarting("2. **Get a yes for each one.**");
-const wp05Yes = lineStarting("   - **Get a yes for each one.**");
-const wp05Return = lineStarting("   - **Return and decide.**");
+const decide = lineStarting("4. **Decide.**", "references/wp04.md");
+const tell = lineStarting("5. **Tell the person what happened**", "references/wp04.md");
+const conflict = lineStarting("   - **`conflict`.**", "references/wp04.md");
+const reconnect = lineStarting("- On a retry after a start, cancel or decide that did not answer", "SKILL.md");
+const conflictExample = lineStarting("- The call answers `conflict`.", "references/wp04.md");
+const timeoutExample = lineStarting("- The first call times out.", "references/wp04.md");
+const wp04Yes = lineStarting("2. **Get a yes for each one.**", "references/wp04.md");
+const wp05Yes = lineStarting("   - **Get a yes for each one.**", "references/wp05.md");
+const wp05Return = lineStarting("   - **Return and decide.**", "references/wp05.md");
 
 test("a pending request keeps the version the list answered", () => {
   assert.ok(
@@ -184,11 +195,11 @@ test("after reconnecting, a different decision or reason is not sent while the f
 // lines `auto`, then `approval`, then `work_item` (step-operations.ts plan, step-list.ts), up to
 // 200. A statement cursor opens only under the filters it was issued with (domain-query.ts
 // CursorScope), else invalid_input; mcp-server's listBankStatements description says the same.
-const ruleViolation = lineStarting("   - **`rule_violation`.**");
-const invalidInput = lineStarting("   - **`invalid_input`** (or another refusal with `details`).");
-const wp05Start = lineStarting("   In everything WP-05 shows,");
-const findStatement = lineStarting("1. **Find the statement.**");
-const wp05Report = lineStarting("5. **Report the result.**");
+const ruleViolation = lineStarting("   - **`rule_violation`.**", "references/wp04.md");
+const invalidInput = lineStarting("   - **`invalid_input`** (or another refusal with `details`).", "references/wp04.md");
+const wp05Start = lineStarting("   In everything WP-05 shows,", "references/wp05.md");
+const findStatement = lineStarting("1. **Find the statement.**", "references/wp05.md");
+const wp05Report = lineStarting("5. **Report the result.**", "references/wp05.md");
 
 test("a rule_violation has no field to fix, and its next step comes only from a confirmed state", () => {
   assert.ok(
@@ -242,39 +253,84 @@ test("a statement cursor goes only with the filters of its first page", () => {
   assert.doesNotMatch(guidance, /cursor alone lists/);
 });
 
-// U-17 (W-18): each WP's guide is its own file in references/, read on demand, and SKILL.md keeps
-// the shared flow and links each guide. The sections keep their headings, so a section quoted by
-// name ("Approve or return WP-04 bills" step 1) still names one heading, now in a reference file.
+// U-17 (W-18): a WP that has its own guide keeps it in one file in references/, read on demand, and
+// SKILL.md keeps the shared flow and links each guide. The sections keep their headings, so a
+// section quoted by name ("Approve or return WP-04 bills" step 1) still names one heading, now in a
+// reference file.
 const REFERENCES = {
   "references/wp04.md": "## Approve or return WP-04 bills",
   "references/wp05.md": "## Write off receivables with WP-05",
 };
 
-test("each WP section lives in its own reference file that SKILL.md links", async () => {
+test("each WP section lives in its own reference file that SKILL.md links", () => {
   for (const [file, heading] of Object.entries(REFERENCES)) {
-    const text = await readFile(path.join(skillDir, file), "utf8");
+    const text = sources.find(([name]) => name === file)?.[1];
+    assert.ok(text !== undefined, `${file} exists`);
     assert.equal(text.split("\n")[0], heading, `${file} starts with ${heading}`);
-    assert.ok(skill.includes(`(${file})`), `SKILL.md links ${file}`);
+    assert.deepEqual(
+      text.split("\n").filter((l) => l.startsWith("## ")),
+      [heading],
+      `${file} holds one section, its own`,
+    );
     assert.ok(!skill.split("\n").includes(heading), `SKILL.md no longer holds ${heading}`);
   }
   assert.deepEqual(
-    referenceFiles,
+    referenceEntries,
     Object.keys(REFERENCES)
       .map((f) => path.basename(f))
       .sort(),
-    "every file in references/ is one SKILL.md links",
+    "every entry in references/ is a guide SKILL.md links",
   );
 });
 
-test("every section another section quotes by name is a heading in exactly one file", () => {
-  const quoted = new Set([...guidance.matchAll(/"([A-Z][^"]+)"(?= step| says|\)|,| and)/g)].map((m) => m[1]));
+test("each SKILL.md link to a guide opens the file whose heading it names", () => {
+  const links = [...skill.matchAll(/\]\((references\/[^)]*)\)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(links, Object.keys(REFERENCES).sort(), "SKILL.md links each guide once, and nothing else in references/");
+  for (const [file, heading] of Object.entries(REFERENCES)) {
+    const item = lineStarting(`- [${file}](${file}), `, "SKILL.md");
+    assert.ok(item.includes(`"${heading.replace(/^## /, "")}"`), `the ${file} item names ${heading}`);
+  }
+});
+
+test("SKILL.md sends WP-05's approvals to wp04.md's steps", () => {
+  assert.ok(
+    lineStarting("- [references/wp04.md](references/wp04.md), ", "SKILL.md").includes(
+      "Its steps 1 to 5 are also how you list and decide WP-05's requests.",
+    ),
+  );
+  assert.ok(
+    lineStarting("- [references/wp05.md](references/wp05.md), ", "SKILL.md").includes(
+      "Read wp04.md with it: its step 4 follows wp04.md's steps.",
+    ),
+  );
+});
+
+/**
+ * Quoted names that name no heading or bold item, each with where it is. Each was moved byte for
+ * byte from SKILL.md (U-17 moves the guides without rewording them, Q-21), so it is listed here
+ * rather than fixed; rewording it belongs to the guidance's owner. Remove a line once it is fixed.
+ */
+const KNOWN_DANGLING = {
+  // references/wp05.md:5 (8dfd35b SKILL.md:126): step 4 has no item by that name.
+  "When the person wants to decide them": "references/wp05.md",
+};
+
+test("every name quoted with what follows it is exactly one heading, or one bold item", () => {
+  const quoted = new Set(
+    [...guidance.matchAll(/"([A-Z][^"]+)"(?= step| says| say\b|\)|,| and|:| \(|'s| as | for )/g)].map((m) => m[1]),
+  );
   assert.ok(quoted.size > 0, "the quoted-name pattern still finds names");
+  for (const [name, file] of Object.entries(KNOWN_DANGLING)) {
+    assert.ok(quoted.has(name), `${JSON.stringify(name)} is still quoted; remove it from KNOWN_DANGLING`);
+    assert.ok(sources.find(([n]) => n === file)?.[1].includes(`"${name}"`), `${JSON.stringify(name)} is in ${file}`);
+  }
   for (const name of quoted) {
-    const headings = guidanceLines.filter((l) => /^#{2,3} /.test(l) && l.replace(/^#+ /, "") === name);
-    const label = guidance.includes(`**${name}.**`);
+    if (name in KNOWN_DANGLING) continue;
+    const headings = guidanceLines.filter((l) => /^#{2,3} /.test(l) && l.replace(/^#+ /, "") === name).length;
+    const bold = guidance.split(`**${name}.**`).length - 1;
     assert.ok(
-      headings.length === 1 || (headings.length === 0 && label),
-      `${JSON.stringify(name)} is exactly one heading, or a bold item`,
+      (headings === 1 && bold === 0) || (headings === 0 && bold === 1),
+      `${JSON.stringify(name)} is exactly one heading or one bold item (headings ${headings}, bold items ${bold})`,
     );
   }
 });

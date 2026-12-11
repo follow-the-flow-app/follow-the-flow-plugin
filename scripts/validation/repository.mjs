@@ -22,7 +22,10 @@ const ENDPOINT_PATH = /^\/v\d+\/mcp$/;
 const REGISTRY_NAME = "app.follow-the-flow/follow-the-flow-mcp-server";
 /** I spec I-6: the plugin and the marketplace are both "follow-the-flow"; the README installs follow-the-flow@follow-the-flow. */
 const PLUGIN_NAME = "follow-the-flow";
-/** MCP registry server.schema.json 2025-12-11: server.json description maxLength. Publishing a longer one is refused. */
+/**
+ * MCP registry server.schema.json 2025-12-11: server.json description maxLength. JSON Schema counts
+ * characters (code points), not UTF-16 units, so the check below counts the same way.
+ */
 const SERVER_DESCRIPTION_MAX = 100;
 
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -140,10 +143,9 @@ export async function validateRepository(root) {
   requireFields(errors, "mcp.json", json["mcp.json"], { mcpServers: [isObject, "a map of servers"] });
   requireFields(errors, ".claude-plugin/marketplace.json", market, { owner: NAMED });
   requireFields(errors, "server.json", server, { description: TEXT });
-  if (isText(server.description) && server.description.length > SERVER_DESCRIPTION_MAX)
-    errors.push(
-      `server.json description must be at most ${SERVER_DESCRIPTION_MAX} characters, found ${server.description.length}`,
-    );
+  const descriptionLength = isText(server.description) ? [...server.description].length : 0;
+  if (descriptionLength > SERVER_DESCRIPTION_MAX)
+    errors.push(`server.json description must be at most ${SERVER_DESCRIPTION_MAX} characters, found ${descriptionLength}`);
   if (name !== PLUGIN_NAME) errors.push(`plugin.json name ${name} must be ${PLUGIN_NAME}`);
   if (market.name !== PLUGIN_NAME)
     errors.push(`.claude-plugin/marketplace.json name ${market.name} must be ${PLUGIN_NAME}`);

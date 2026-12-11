@@ -80,7 +80,7 @@ Examples:
 
 ## Workflow product guides
 
-Two workflow products have their own guide, each in one file next to this one. Read a guide before you act on its WP, and whenever a section here quotes it by name:
+Two workflow products have their own guide, each in its own file under `references/`. Read a guide before you act on its WP, and whenever a section here or the other guide quotes it by name:
 
 - [references/wp04.md](references/wp04.md), "Approve or return WP-04 bills": approving or returning bills (approval requests whose `subjectKind` is `invoice_proposal`), after a WP-04 run or when bills wait for approval. Its steps 1 to 5 are also how you list and decide WP-05's requests.
 - [references/wp05.md](references/wp05.md), "Write off receivables with WP-05": writing off receivables against a bank statement, and approving or returning bank payment differences (`subjectKind` `bank_transaction`). Read wp04.md with it: its step 4 follows wp04.md's steps.
