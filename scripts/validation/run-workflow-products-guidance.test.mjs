@@ -328,7 +328,7 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
 test("a request shown decided as sent after an unavailable gets the same decision once more", () => {
   assert.ok(
     decide.includes(
-      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and if `getWorkflowRun` still shows the run `waiting`, tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask.",
+      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and unless `getWorkflowRun` shows the run is no longer `waiting`, tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask.",
     ),
   );
   assert.ok(
