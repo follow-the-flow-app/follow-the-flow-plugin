@@ -10,10 +10,12 @@ import { fileURLToPath } from "node:url";
 // and metadata. These pin the rules whose loss would make an agent decide without the person's
 // consent, decide a request twice, or send the opposite decision while the first may still take
 // effect (U-14, F-126), or tell the person a wrong next step after a refusal, page bank statements
-// wrongly, or mispredict which WP-05 lines a run takes (U-37, F-182). Each rule is pinned by the
-// exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills", its
-// examples, the reconnect bullet, and WP-05 steps 1, 3 (closing paragraph), 4 (bullets) and 5, so
-// deleting or rewriting one of them fails here. Not every sentence of these files that
+// wrongly, or mispredict which WP-05 lines a run takes (U-37, F-182), or take an answer of
+// `unavailable` for a refusal or leave a run stuck after one (U-45, F-199). Each rule is pinned by
+// the exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills",
+// its examples, the reconnect bullet, "When start does not answer", "Cancel a run", and WP-05 steps
+// 1, 3 (closing paragraph), 4 (bullets) and 5, so deleting or rewriting one of them fails here. Not
+// every sentence of these files that
 // restates a rule is quoted: a restatement left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
 // (Codex's PR #12 mutants among them), anywhere in SKILL.md or its references (U-37's `fix ... with` check only in
@@ -259,7 +261,9 @@ test("a statement cursor goes only with the filters of its first page", () => {
 // the same rule here. The one more send after the run or the request shows the result is
 // platform-core's, at 32b4a730: a decide can be recorded and its run not told (operations/approvals.ts
 // decide, signalRun), and a run can be cancelled and not closed out (run-operations.ts
-// closeOutCancelled); only the same call sent again does the rest, and it changes nothing twice.
+// closeOutCancelled). Only the same cancel sent again closes that run out. The same decision sent
+// again tells the run now; without it the run goes on only at its next decision or the deadline.
+// Neither changes anything twice.
 const startNoAnswer = lineStarting("The run may already have started even when start did not answer with it:", "SKILL.md");
 const cancelNoAnswer = lineStarting("- **No answer** (", "SKILL.md");
 const cancelFindOut = lineStarting("**Find out what happened.**", "SKILL.md");
@@ -295,17 +299,28 @@ test("unavailable is no answer to a start, a cancel or a decide, never a refusal
       "`unavailable` means Follow The Flow could not answer just now: it is not a refusal, even to a first send.",
     ),
   );
+  assert.ok(
+    wp05Return.includes(
+      "resent unchanged when a call does not answer, exactly as steps 3 and 4 of \"Approve or return WP-04 bills\" say:",
+    ),
+  );
+});
+
+test("resending a start, a cancel or a decide stops after three tries", () => {
+  assert.ok(startNoAnswer.includes("Retry up to three times."));
+  assert.ok(cancelNoAnswer.includes("If it still does not answer, find out what happened (below)."));
+  assert.ok(decide.includes("Resend up to three times."));
 });
 
 test("a run shown cancelled after a cancel that did not answer gets the same cancel once more", () => {
   assert.ok(
     cancelFindOut.includes(
-      "If any of your cancels did not answer, the run's approval requests and follow-up work may still not be closed out: send the same cancel once more later, and if that fails too, tell the person the run is cancelled but those may still be open.",
+      "If any of your cancels did not answer, the run's approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If that fails too, stop, and tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
     ),
   );
   assert.ok(
     reconnect.includes(
-      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected.",
+      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected: tell them so, and send it then.",
     ),
   );
 });
@@ -313,7 +328,12 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
 test("a request shown decided as sent after an unavailable gets the same decision once more", () => {
   assert.ok(
     decide.includes(
-      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: send that same decision once more later, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and tell the person the decision stands but its run may not have gone on yet.",
+      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and if `getWorkflowRun` still shows the run `waiting`, tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask.",
+    ),
+  );
+  assert.ok(
+    reconnect.includes(
+      "If it shows decided as you sent it after a send answered `unavailable`, the one more send that step 4 asks for can go only once they have reconnected: tell them so.",
     ),
   );
   assert.ok(
@@ -321,6 +341,15 @@ test("a request shown decided as sent after an unavailable gets the same decisio
       "if it no longer shows `pending`, tell them what it shows and send nothing, except the one more send that step 4 asks for when a send answered `unavailable` and the request shows decided as you sent it;",
     ),
   );
+});
+
+test("a run is not said to go on by itself when the one more send failed", () => {
+  const approved = lineStarting("   - **The request, approved or returned.**", "references/wp04.md");
+  const wp05Answered = lineStarting("   - **What the call answered.**", "references/wp05.md");
+  for (const line of [approved, wp05Answered]) {
+    assert.ok(line.includes("goes on by itself (when the one more send of step 4 "));
+    assert.ok(line.includes("failed, it may not have yet):"));
+  }
 });
 
 // U-17 (W-18): a WP that has its own guide keeps it in one file in references/, read on demand, and
