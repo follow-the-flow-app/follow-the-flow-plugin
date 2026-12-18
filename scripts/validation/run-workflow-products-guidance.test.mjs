@@ -315,7 +315,7 @@ test("resending a start, a cancel or a decide stops after three tries", () => {
 test("a run shown cancelled after a cancel that did not answer gets the same cancel once more", () => {
   assert.ok(
     cancelFindOut.includes(
-      "If it shows the run `cancelled`, tell the person it is cancelled. Only in that case, and only if any of your cancels did not answer, its approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If that fails too, stop, and tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
+      "If it shows the run `cancelled`, tell the person it is cancelled. Only in that case, and only if any of your cancels did not answer, its approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If it answers `cancelled`, they are closed out: do not say they may still be open. It is one send, not another round of resends: if it fails too, do not send it again now; tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
     ),
   );
   assert.ok(
@@ -335,15 +335,38 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
   );
   assert.ok(
     reconnect.includes(
-      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected: tell them so, and send it then.",
+      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected: tell them so, and send it then. If it then answers `cancelled`, tell them its approval requests and follow-up work are closed out.",
     ),
   );
 });
 
 test("a request shown decided as sent after an unavailable gets the same decision once more", () => {
+  // The rule has an item of its own, right after step 4's paragraph: inside that paragraph an agent
+  // read it and still left the send out (U-45 test A).
+  const oneMore = lineStarting(
+    "   - **The list shows it decided as you sent it, after a send answered `unavailable`: you are not done.**",
+    "references/wp04.md",
+  );
+  assert.equal(guidanceLines[guidanceLines.indexOf(decide) + 1], oneMore);
   assert.ok(
     decide.includes(
-      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask. `getWorkflowRun` showing the run `running` does not prove it was told: leave this out only when it shows the run has ended (`completed`, `failed`, `denied` or `cancelled`).",
+      "If a send answered `unavailable` and it shows the request decided as you sent it, you still have to send that same decision once more, as the bullet below says.",
+    ),
+  );
+  assert.ok(
+    oneMore.includes(
+      "The decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again.",
+    ),
+  );
+  assert.ok(oneMore.includes("Until that send answers with the request, do not say the run goes on, or will go on, by itself."));
+  assert.ok(
+    oneMore.includes(
+      "After a 403 `insufficient_scope` it can go only once they have reconnected: tell them you still have to send it then.",
+    ),
+  );
+  assert.ok(
+    oneMore.includes(
+      "It is one send, not another round of resends: if it fails too, do not send it again now; tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask. `getWorkflowRun` showing the run `running` does not prove it was told: leave this out only when it shows the run has ended (`completed`, `failed`, `denied` or `cancelled`).",
     ),
   );
   assert.ok(
@@ -354,6 +377,21 @@ test("a request shown decided as sent after an unavailable gets the same decisio
   assert.ok(
     reconnect.includes(
       "if it no longer shows `pending`, tell them what it shows and send nothing, except the one more send that step 4 asks for when a send answered `unavailable` and the request shows decided as you sent it;",
+    ),
+  );
+});
+
+test("a WP-05 difference shown decided as sent after an unavailable gets the one more send too", () => {
+  // WP-05's guide says it itself: with only a pointer to step 4, an agent left the send out (U-45 test A).
+  const oneMore = lineStarting(
+    "   - **A difference shown decided as you sent it, after a send answered `unavailable`: you are not done.**",
+    "references/wp05.md",
+  );
+  const before = lineStarting("   - **Return and decide.**", "references/wp05.md");
+  assert.equal(guidanceLines[guidanceLines.indexOf(before) + 1], oneMore);
+  assert.ok(
+    oneMore.includes(
+      "Its run may not have gone on: before you end your reply, send that same decision once more, with the same `commandId`, as the bullet under step 4 of \"Approve or return WP-04 bills\" says. Until that send answers with the request, do not say the run goes on, or will go on, by itself. If it fails too, do not send it again now: tell the person the decision stands but the run may not have gone on yet, and that you can send it again when they ask.",
     ),
   );
 });
