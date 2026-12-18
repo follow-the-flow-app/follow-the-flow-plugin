@@ -391,7 +391,7 @@ test("a WP-05 difference shown decided as sent after an unavailable gets the one
   assert.equal(guidanceLines[guidanceLines.indexOf(before) + 1], oneMore);
   assert.ok(
     oneMore.includes(
-      "Its run may not have gone on: before you end your reply, send that same decision once more, with the same `commandId`, as the bullet under step 4 of \"Approve or return WP-04 bills\" says (after a 403 `insufficient_scope`, only once they have reconnected). Until that send answers with the request, do not say the run goes on, or will go on, by itself. If it fails too, do not send it again now: tell the person the decision stands but the run may not have gone on yet, and that you can send it again when they ask, unless `getWorkflowRun` shows the run has ended.",
+      "Its run may not have gone on: before you check the run or end your reply, send that same decision once more, with the same `commandId`, as the bullet under step 4 of \"Approve or return WP-04 bills\" says (after a 403 `insufficient_scope`, only once they have reconnected). Until that send answers with the request, do not say the run goes on, or will go on, by itself. If it fails too, do not send it again now: tell the person the decision stands but the run may not have gone on yet, and that you can send it again when they ask. `getWorkflowRun` showing the run `running` does not prove it was told: leave this warning out only when it shows the run has ended.",
     ),
   );
 });
@@ -400,6 +400,15 @@ test("an example shows the one more send after an unavailable, answered and not"
   assert.ok(
     guidanceLines.includes(
       "- The first call and three resends all answer `unavailable`. You list without a `status`, and it shows `approved`, as you sent it. You are not done: you send the same decision once more, exactly as before and with the same `commandId`. If that answers with the request, you say the bill is approved and go on as step 5 says. If it answers `unavailable` too, you do not send it again now: you say the bill is approved but its run may not have gone on yet, and that you can send the approval again when they ask.",
+    ),
+  );
+});
+
+test("WP-05 has an example of its own for the one more send, before the run is checked", () => {
+  // Agents that listed the difference as approved and then saw the run `running` left the send out (U-45 test A).
+  assert.ok(
+    guidanceLines.includes(
+      "- The first approval of a difference and three resends all answer `unavailable`. You list without a `status`, and it shows `approved`, as you sent it. You are not done: before you check the run, you send the same decision once more, exactly as before and with the same `commandId`. If that answers with the request, you say the difference is approved, not written off, and follow the run. If it answers `unavailable` too, you do not send it again now: you say the difference is approved but its run may not have gone on yet, and that you can send the approval again when they ask.",
     ),
   );
 });
