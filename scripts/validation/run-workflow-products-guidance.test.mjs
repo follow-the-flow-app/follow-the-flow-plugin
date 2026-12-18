@@ -14,9 +14,9 @@ import { fileURLToPath } from "node:url";
 // `unavailable` for a refusal or leave a run stuck after one (U-45, F-199). Each rule is pinned by
 // the exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills",
 // its examples, the reconnect bullet, "When start does not answer", "Cancel a run", and WP-05 steps
-// 1, 3 (closing paragraph), 4 (opening paragraph and bullets) and 5, so deleting or rewriting one of them fails here. Not
-// every sentence of these files that
-// restates a rule is quoted: a restatement left out can change without failing these tests.
+// 1, 3 (closing paragraph), 4 (opening paragraph and bullets) and 5, so deleting or rewriting one of
+// them fails here. Not every sentence of these files that restates a rule is quoted: a restatement
+// left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
 // (Codex's PR #12 mutants among them), anywhere in SKILL.md or its references (U-37's `fix ... with` check only in
 // the `rule_violation` bullet). A contradiction added in other words
@@ -362,12 +362,12 @@ test("a run is not said to go on by itself until the one more send is answered",
   const approved = lineStarting("   - **The request, approved or returned.**", "references/wp04.md");
   const wp05Answered = lineStarting("   - **What the call answered.**", "references/wp05.md");
   for (const line of [approved, wp05Answered]) {
-    assert.ok(line.includes("goes on by itself (until the one more send that step 4 "));
-    assert.ok(line.includes("may ask for answers with the request, it may not have yet):"));
+    assert.ok(line.includes("goes on by itself (if step 4 "));
+    assert.ok(line.includes("asks for one more send, the run may not have gone on until that decision, sent again then or later, answers with the request):"));
   }
   assert.ok(
     lineStarting("4. **Approve each difference.**", "references/wp05.md").includes(
-      "say it goes on by itself only once it has shown `waiting` and none of its requests is pending any more, every page having answered, and any one more send that step 4 of \"Approve or return WP-04 bills\" asks for has answered with the request (\"What the call answered\").",
+      "say it goes on by itself only once it has shown `waiting` and none of its requests is pending any more, every page having answered, and, if step 4 of \"Approve or return WP-04 bills\" asks for one more send, that decision, sent again then or later, having answered with the request (\"What the call answered\").",
     ),
   );
 });
