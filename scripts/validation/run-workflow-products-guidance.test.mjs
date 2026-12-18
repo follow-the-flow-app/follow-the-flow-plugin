@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 // `unavailable` for a refusal or leave a run stuck after one (U-45, F-199). Each rule is pinned by
 // the exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills",
 // its examples, the reconnect bullet, "When start does not answer", "Cancel a run", and WP-05 steps
-// 1, 3 (closing paragraph), 4 (bullets) and 5, so deleting or rewriting one of them fails here. Not
+// 1, 3 (closing paragraph), 4 (opening paragraph and bullets) and 5, so deleting or rewriting one of them fails here. Not
 // every sentence of these files that
 // restates a rule is quoted: a restatement left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
@@ -319,6 +319,21 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
     ),
   );
   assert.ok(
+    cancelFindOut.includes(
+      "If it shows the run still running or waiting, tell them that state and that the cancel is not confirmed;",
+    ),
+  );
+  assert.ok(
+    cancelFindOut.includes(
+      "If `getWorkflowRun` fails or is refused, say the cancel is not confirmed and the state is unknown, and give the `runId`.",
+    ),
+  );
+  assert.ok(
+    cancelFindOut.includes(
+      "Say a run is cancelled only when `cancelWorkflowRun` or `getWorkflowRun` shows it `cancelled`.",
+    ),
+  );
+  assert.ok(
     reconnect.includes(
       "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected: tell them so, and send it then.",
     ),
@@ -343,16 +358,16 @@ test("a request shown decided as sent after an unavailable gets the same decisio
   );
 });
 
-test("a run is not said to go on by itself when the one more send failed", () => {
+test("a run is not said to go on by itself until the one more send is answered", () => {
   const approved = lineStarting("   - **The request, approved or returned.**", "references/wp04.md");
   const wp05Answered = lineStarting("   - **What the call answered.**", "references/wp05.md");
   for (const line of [approved, wp05Answered]) {
-    assert.ok(line.includes("goes on by itself (when the one more send of step 4 "));
-    assert.ok(line.includes("failed, it may not have yet):"));
+    assert.ok(line.includes("goes on by itself (until the one more send that step 4 "));
+    assert.ok(line.includes("may ask for answers with the request, it may not have yet):"));
   }
   assert.ok(
     lineStarting("4. **Approve each difference.**", "references/wp05.md").includes(
-      "say it goes on by itself only once it has shown `waiting` and none of its requests is pending any more, every page having answered, and no one more send of a decision has failed (\"What the call answered\").",
+      "say it goes on by itself only once it has shown `waiting` and none of its requests is pending any more, every page having answered, and any one more send that step 4 of \"Approve or return WP-04 bills\" asks for has answered with the request (\"What the call answered\").",
     ),
   );
 });
