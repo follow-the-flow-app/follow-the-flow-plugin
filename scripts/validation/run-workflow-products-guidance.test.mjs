@@ -341,7 +341,7 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
   // "Without asking again" is for a run already cancelled: while it still goes on, the cancel needs a new yes.
   assert.ok(
     reconnect.includes(
-      "Only if it is still running or waiting can the cancel itself be sent again, and the yes they gave before does not carry over: once they have reconnected, ask whether they still want it cancelled, and on their yes go on as \"Cancel a run\" says, with the same `workflowProduct` and `runId`.",
+      "If it is still running or waiting, the yes they gave before does not carry over: once they have reconnected, ask whether they still want it cancelled, and only on their yes go on as \"Cancel a run\" says, with the same `workflowProduct` and `runId`.",
     ),
   );
 });
