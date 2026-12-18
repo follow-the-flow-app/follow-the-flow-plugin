@@ -180,9 +180,6 @@ test("after reconnecting, a different decision or reason is not sent while the f
   );
   assert.ok(reconnect.includes("never send the opposite decision while its outcome is unknown"));
   assert.ok(
-    reconnect.includes("if it no longer shows `pending`, tell them what it shows and send nothing;"),
-  );
-  assert.ok(
     reconnect.includes(
       "if you do not find it or a page fails, say its state is unknown and send nothing.",
     ),
@@ -254,6 +251,76 @@ test("a statement cursor goes only with the filters of its first page", () => {
     ),
   );
   assert.doesNotMatch(guidance, /cursor alone lists/);
+});
+
+// U-45 (F-199). Since mcp-server 1ea2d17e (!40) a tool may answer `unavailable`: Follow The Flow could
+// not answer just now, which is not a refusal. The descriptions of startWorkflowRun,
+// cancelWorkflowRun and decideApprovalRequest there say to send the same call again, and these pin
+// the same rule here. The one more send after the run or the request shows the result is
+// platform-core's, at 32b4a730: a decide can be recorded and its run not told (operations/approvals.ts
+// decide, signalRun), and a run can be cancelled and not closed out (run-operations.ts
+// closeOutCancelled); only the same call sent again does the rest, and it changes nothing twice.
+const startNoAnswer = lineStarting("The run may already have started even when start did not answer with it:", "SKILL.md");
+const cancelNoAnswer = lineStarting("- **No answer** (", "SKILL.md");
+const cancelFindOut = lineStarting("**Find out what happened.**", "SKILL.md");
+
+test("unavailable is no answer to a start, a cancel or a decide, never a refusal", () => {
+  assert.ok(
+    startNoAnswer.includes(
+      "it answers `unavailable` (Follow The Flow could not answer just now; it is not a refusal), or it answers 401 and you have signed in again — call `startWorkflowRun` again with **the same** `prepareId`.",
+    ),
+  );
+  assert.ok(
+    cancelNoAnswer.startsWith(
+      "- **No answer** (a timeout, a dropped connection, a server error, an answer of `unavailable`, or 401 and you have signed in again).",
+    ),
+  );
+  assert.ok(
+    cancelNoAnswer.includes(
+      "`unavailable` means Follow The Flow could not answer just now: it is not a refusal, and the cancel may still have gone through.",
+    ),
+  );
+  assert.ok(
+    cancelNoAnswer.includes(
+      "Wait a moment and call `cancelWorkflowRun` again with the same `workflowProduct` and `runId`, up to three times:",
+    ),
+  );
+  assert.ok(
+    decide.includes(
+      "When the call does not answer (a timeout, a dropped connection, a server error, an answer of `unavailable`, or 401 and you have signed in again), send the same decision again with the same `commandId`:",
+    ),
+  );
+  assert.ok(
+    decide.includes(
+      "`unavailable` means Follow The Flow could not answer just now: it is not a refusal, even to a first send.",
+    ),
+  );
+});
+
+test("a run shown cancelled after a cancel that did not answer gets the same cancel once more", () => {
+  assert.ok(
+    cancelFindOut.includes(
+      "If any of your cancels did not answer, the run's approval requests and follow-up work may still not be closed out: send the same cancel once more later, and if that fails too, tell the person the run is cancelled but those may still be open.",
+    ),
+  );
+  assert.ok(
+    reconnect.includes(
+      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected.",
+    ),
+  );
+});
+
+test("a request shown decided as sent after an unavailable gets the same decision once more", () => {
+  assert.ok(
+    decide.includes(
+      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: send that same decision once more later, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and tell the person the decision stands but its run may not have gone on yet.",
+    ),
+  );
+  assert.ok(
+    reconnect.includes(
+      "if it no longer shows `pending`, tell them what it shows and send nothing, except the one more send that step 4 asks for when a send answered `unavailable` and the request shows decided as you sent it;",
+    ),
+  );
 });
 
 // U-17 (W-18): a WP that has its own guide keeps it in one file in references/, read on demand, and
