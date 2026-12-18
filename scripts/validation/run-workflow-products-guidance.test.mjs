@@ -14,8 +14,8 @@ import { fileURLToPath } from "node:url";
 // `unavailable` for a refusal or leave a run stuck after one (U-45, F-199). Each rule is pinned by
 // the exact sentences quoted below, taken from steps 2, 4 and 5 of "Approve or return WP-04 bills",
 // its examples, "Follow it", the reconnect bullet, "When start does not answer", "Cancel a run", and
-// WP-05 steps 1, 3 (closing paragraph), 4 (opening paragraph and bullets) and 5, so deleting or
-// rewriting one of them fails here. Not every sentence of these files that restates a rule is quoted: a restatement
+// WP-05 steps 1, 3 (closing paragraph), 4 (opening paragraph and bullets) and 5 and its examples, so
+// deleting or rewriting one of them fails here. Not every sentence of these files that restates a rule is quoted: a restatement
 // left out can change without failing these tests.
 // The checks against the opposite are narrower: they fail only on a few known wordings of it
 // (Codex's PR #12 mutants among them), anywhere in SKILL.md or its references (U-37's `fix ... with` check only in
@@ -397,19 +397,17 @@ test("a WP-05 difference shown decided as sent after an unavailable gets the one
 });
 
 test("an example shows the one more send after an unavailable, answered and not", () => {
-  assert.ok(
-    guidanceLines.includes(
-      "- The first call and three resends all answer `unavailable`. You list without a `status`, and it shows `approved`, as you sent it. You are not done: you send the same decision once more, exactly as before and with the same `commandId`. If that answers with the request, you say the bill is approved and go on as step 5 says. If it answers `unavailable` too, you do not send it again now: you say the bill is approved but its run may not have gone on yet, and that you can send the approval again when they ask.",
-    ),
+  assert.equal(
+    lineStarting("- The first call and three resends all answer", "references/wp04.md"),
+    "- The first call and three resends all answer `unavailable`. You list without a `status`, and it shows `approved`, as you sent it. You are not done: you send the same decision once more, exactly as before and with the same `commandId`. If that answers with the request, you say the bill is approved and go on as step 5 says. If it answers `unavailable` too, you do not send it again now: you say the bill is approved but its run may not have gone on yet, and that you can send the approval again when they ask.",
   );
 });
 
 test("WP-05 has an example of its own for the one more send, before the run is checked", () => {
   // Agents that listed the difference as approved and then saw the run `running` left the send out (U-45 test A).
-  assert.ok(
-    guidanceLines.includes(
-      "- The first approval of a difference and three resends all answer `unavailable`. You list without a `status`, and it shows `approved`, as you sent it. You are not done: before you check the run, you send the same decision once more, exactly as before and with the same `commandId`. If that answers with the request, you say the difference is approved, not written off, and follow the run. If it answers `unavailable` too, you do not send it again now: you say the difference is approved but its run may not have gone on yet, and that you can send the approval again when they ask.",
-    ),
+  assert.equal(
+    lineStarting("- The first approval of a difference and three resends", "references/wp05.md"),
+    "- The first approval of a difference and three resends all answer `unavailable`. You list without a `status`, and it shows `approved`, as you sent it. You are not done: before you check the run, you send the same decision once more, exactly as before and with the same `commandId`. If that answers with the request, you say the difference is approved, not written off, and follow the run. If it answers `unavailable` too, you do not send it again now: you say the difference is approved but its run may not have gone on yet, and that you can send the approval again when they ask.",
   );
 });
 
