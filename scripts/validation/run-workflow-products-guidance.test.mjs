@@ -315,7 +315,7 @@ test("resending a start, a cancel or a decide stops after three tries", () => {
 test("a run shown cancelled after a cancel that did not answer gets the same cancel once more", () => {
   assert.ok(
     cancelFindOut.includes(
-      "If it shows the run `cancelled`, tell the person it is cancelled. Only in that case, and only if one of your cancels did not answer and none has answered `cancelled`, its approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If it answers `cancelled`, the cancel is complete: do not say they may still be open. It is one send, not another round of resends: if it fails too, do not send it again now; tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
+      "If it shows the run `cancelled`, tell the person it is cancelled. Only in that case, and only if at least one of your cancels did not answer and none has answered `cancelled`, its approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If it answers `cancelled`, the cancel is complete: do not say they may still be open. It is one send, not another round of resends: if it fails too, do not send it again now; tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
     ),
   );
   assert.ok(
