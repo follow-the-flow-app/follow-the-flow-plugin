@@ -315,7 +315,7 @@ test("resending a start, a cancel or a decide stops after three tries", () => {
 test("a run shown cancelled after a cancel that did not answer gets the same cancel once more", () => {
   assert.ok(
     cancelFindOut.includes(
-      "If any of your cancels did not answer, the run's approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If that fails too, stop, and tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
+      "If it shows the run `cancelled`, tell the person it is cancelled. Only in that case, and only if any of your cancels did not answer, its approval requests and follow-up work may still not be closed out: wait a moment and send the same cancel once more, before you end your reply. If that fails too, stop, and tell the person the run is cancelled but those may still be open, and that you can send the cancel again when they ask.",
     ),
   );
   assert.ok(
@@ -328,7 +328,7 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
 test("a request shown decided as sent after an unavailable gets the same decision once more", () => {
   assert.ok(
     decide.includes(
-      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and unless `getWorkflowRun` shows the run is no longer `waiting`, tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask.",
+      "If a send answered `unavailable` and the list shows the request decided as you sent it, the decision stands but its run may not have gone on: wait a moment and send that same decision once more, before you end your reply, exactly as first sent and with the same `commandId`, and it tells the run again. If that send fails too, stop, and tell the person the decision stands but its run may not have gone on yet, and that you can send the decision again when they ask. `getWorkflowRun` showing the run `running` does not prove it was told: leave this out only when it shows the run has ended (`completed`, `failed`, `denied` or `cancelled`).",
     ),
   );
   assert.ok(
@@ -350,6 +350,11 @@ test("a run is not said to go on by itself when the one more send failed", () =>
     assert.ok(line.includes("goes on by itself (when the one more send of step 4 "));
     assert.ok(line.includes("failed, it may not have yet):"));
   }
+  assert.ok(
+    lineStarting("4. **Approve each difference.**", "references/wp05.md").includes(
+      "say it goes on by itself only once it has shown `waiting` and none of its requests is pending any more, every page having answered, and no one more send of a decision has failed (\"What the call answered\").",
+    ),
+  );
 });
 
 // U-17 (W-18): a WP that has its own guide keeps it in one file in references/, read on demand, and
