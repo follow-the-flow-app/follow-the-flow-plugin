@@ -335,7 +335,7 @@ test("a run shown cancelled after a cancel that did not answer gets the same can
   );
   assert.ok(
     reconnect.includes(
-      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected: tell them so, and send it then. If it then answers `cancelled`, the cancel is complete: tell them so, and do not say anything may still be open.",
+      "If it shows `cancelled`, the one more cancel that paragraph asks for can go only once they have reconnected: tell them so, and send it then without asking again, since they already asked for this cancel. If it then answers `cancelled`, the cancel is complete: tell them so, and do not say anything may still be open.",
     ),
   );
 });
