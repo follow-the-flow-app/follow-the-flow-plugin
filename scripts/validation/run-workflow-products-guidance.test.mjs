@@ -246,12 +246,15 @@ test("a refused WP-05 approval may be for a transaction already received, which 
   assert.ok(
     conflict.includes("(for a WP-05 difference, its bank transaction was already received, so it can only be returned)"),
   );
-  // What the agent can confirm is who sent it; the rest is said as likely, never as the reason.
+  // What the agent can confirm is who sent it; the rest is said as likely, never as the reason. Once the
+  // run has ended, that is the reason (decide checks it before who sent it), so who sent it is compared only
+  // while the run has not ended.
   assert.ok(
     ruleViolation.includes(
-      "For a WP-05 difference either the first rule or the third refused it: call `getUserInfo` and compare the request's `requestedByActor` with `user:` followed by the `userId` it answers.",
+      "If it still shows `pending` and its run has not ended, a WP-05 difference was refused by either the first rule or the third: only then call `getUserInfo` and compare the request's `requestedByActor` with `user:` followed by the `userId` it answers.",
     ),
   );
+  assert.equal(ruleViolation.split("call `getUserInfo`").length, 2);
   assert.ok(
     ruleViolation.includes(
       "If they are the same, say the person started the run that sent it, so they may not approve it, and that another owner or an admin can approve it only if its bank transaction was not already received, which you cannot tell; they can also return it.",
