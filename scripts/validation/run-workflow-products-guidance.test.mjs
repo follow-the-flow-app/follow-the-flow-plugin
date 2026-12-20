@@ -26,7 +26,8 @@ import { fileURLToPath } from "node:url";
 // The facts behind the rules are platform-core's: a request's version goes up only as it stops
 // being pending (data-foundation approval-endings.ts endApprovalRequestInTx), and a conflict can
 // come back for a request still pending at the listed version (approvals.ts: a WP-05 transaction
-// already received, a WP-04 proposal at another revision). mcp-server's decideApprovalRequest
+// already received, until platform-core !103 answers rule_violation for it; a WP-04 proposal at
+// another revision). mcp-server's decideApprovalRequest
 // description says the same.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -193,12 +194,16 @@ test("after reconnecting, a different decision or reason is not sent while the f
 // mcp-server's at 21007795. A decide answers `rule_violation` with no details: refusals.ts maps C's
 // RuleViolationError without them, and data-foundation approvals.ts throws it only on an approval,
 // by the person who sent the request (excludedDeciders: requesterOf) or for a Run that has ended
-// (assertRunNotEnded); with no details, mcp-server tools.ts passes only the code. One WP-05 run takes the handled
+// (assertRunNotEnded); with no details, mcp-server tools.ts passes only the code. platform-core !103 adds a third, for
+// a WP-05 request only (wp/wp05/approval-subject.ts decideInTx): its bank transaction was already received, which
+// answered `conflict` before it. A listed request names who sent it (`requestedByActor`, `user:<userId>` for a person)
+// but not whether its transaction was received. One WP-05 run takes the handled
 // lines `auto`, then `approval`, then `work_item` (step-operations.ts plan, step-list.ts), up to
 // 200. A statement cursor opens only under the filters it was issued with (domain-query.ts
 // CursorScope), else invalid_input; mcp-server's listBankStatements description says the same.
 const ruleViolation = lineStarting("   - **`rule_violation`.**", "references/wp04.md");
 const invalidInput = lineStarting("   - **`invalid_input`** (or another refusal with `details`).", "references/wp04.md");
+const wp05Answered = lineStarting("   - **What the call answered.**", "references/wp05.md");
 const wp05Start = lineStarting("   In everything WP-05 shows,", "references/wp05.md");
 const findStatement = lineStarting("1. **Find the statement.**", "references/wp05.md");
 const wp05Report = lineStarting("5. **Report the result.**", "references/wp05.md");
@@ -210,7 +215,7 @@ test("a rule_violation has no field to fix, and its next step comes only from a 
     ),
   );
   assert.ok(ruleViolation.includes("Name a next step only from what you can confirm:"));
-  assert.ok(ruleViolation.includes("neither stops a return."));
+  assert.ok(ruleViolation.includes("None of them stops a return."));
   assert.ok(
     ruleViolation.includes(
       "say the run has ended, so the request can now only be returned, and return it only with their yes and a reason.",
@@ -218,7 +223,7 @@ test("a rule_violation has no field to fix, and its next step comes only from a 
   );
   assert.ok(
     ruleViolation.includes(
-      "If it still shows `pending` and its run has not ended, the rule was the first one: say they started the run that sent it, so another owner or an admin has to approve it, or they can return it.",
+      "If it still shows `pending` and its run has not ended, a WP-04 bill was refused by the first rule: say they started the run that sent it, so another owner or an admin has to approve it, or they can return it.",
     ),
   );
   assert.ok(
@@ -229,6 +234,55 @@ test("a rule_violation has no field to fix, and its next step comes only from a 
   assert.ok(invalidInput.includes("Say which field and why, as the `details` give them"));
   assert.doesNotMatch(guidance, /`invalid_input`, `rule_violation`/);
   assert.doesNotMatch(ruleViolation, /fix (it|the field) with/i);
+});
+
+test("a refused WP-05 approval may be for a transaction already received, which another approver cannot get past", () => {
+  // The third rule is a difference's only, and an older server answers `conflict` for it: both bullets stand.
+  assert.ok(
+    ruleViolation.includes(
+      "and, only for a WP-05 difference (`bank_transaction`), one whose bank transaction was already received can no longer be approved by anyone (the server may answer `conflict` for this one instead: then go by that bullet).",
+    ),
+  );
+  assert.ok(
+    conflict.includes("(for a WP-05 difference, its bank transaction was already received, so it can only be returned)"),
+  );
+  // What the agent can confirm is who sent it; the rest is said as likely, never as the reason. Once the
+  // run has ended, that is the reason (decide checks it before who sent it), so who sent it is compared only
+  // while the run has not ended.
+  assert.ok(
+    ruleViolation.includes(
+      "If it still shows `pending` and its run has not ended, a WP-05 difference was refused by either the first rule or the third: only then call `getUserInfo` and compare the request's `requestedByActor` with `user:` followed by the `userId` it answers.",
+    ),
+  );
+  assert.equal(ruleViolation.split("call `getUserInfo`").length, 2);
+  assert.ok(
+    ruleViolation.includes(
+      "If they are the same, say the person started the run that sent it, so they may not approve it, and that another owner or an admin can approve it only if its bank transaction was not already received, which you cannot tell; they can also return it.",
+    ),
+  );
+  assert.ok(
+    ruleViolation.includes(
+      "If they differ, say its bank transaction was most likely already received, that you cannot confirm it, and that it can then only be returned; do not suggest that another owner or an admin approve it.",
+    ),
+  );
+  assert.ok(
+    ruleViolation.includes(
+      "If `getUserInfo` fails, or the request has no `requestedByActor`, name both as possible, say you cannot tell which, and do not suggest that another owner or an admin approve it.",
+    ),
+  );
+  assert.ok(ruleViolation.includes("Whichever it was, return it only with their yes and a reason (step 3)."));
+  assert.ok(
+    wp05Answered.includes(
+      "A `rule_violation` to a first decide can have a reason only a difference has: its bank transaction was already received, so nobody can approve it and it can only be returned. The answer does not say which reason it was: before you name one, or send the person to another owner or an admin, check as the `rule_violation` bullet in step 5 of \"Approve or return WP-04 bills\" says.",
+    ),
+  );
+  assert.equal(
+    lineStarting("- The approval of a difference answers `rule_violation`.", "references/wp05.md"),
+    "- The approval of a difference answers `rule_violation`. You list again without a `status`: it still shows `pending`, `getWorkflowRun` shows its run `waiting`, and its `requestedByActor` is not `user:` followed by the `userId` that `getUserInfo` answers. You say: \"The approval was refused, and the answer doesn't say why. Most likely this payment was already received, but I can't confirm that. If so, nobody can approve it any more, and it can only be returned. Do you want to return it, and for what reason?\" You do not suggest another owner or an admin, and you return it only after their yes and with their reason.",
+  );
+  // The wording before !103: a pending request of a run still going on was always the sender's own.
+  assert.doesNotMatch(guidance, /its run has not ended, the rule was the first one/);
+  assert.doesNotMatch(guidance, /Two rules refuse an approval this way/);
 });
 
 test("one WP-05 run takes the auto, then approval, then work_item lines, not the earliest by booking date", () => {
@@ -440,7 +494,6 @@ test("a run is not said to go on by itself until the one more send is answered",
     ),
   );
   const approved = lineStarting("   - **The request, approved or returned.**", "references/wp04.md");
-  const wp05Answered = lineStarting("   - **What the call answered.**", "references/wp05.md");
   for (const line of [approved, wp05Answered]) {
     assert.ok(line.includes("goes on by itself (if step 4 "));
     assert.ok(line.includes("asks for one more send, the run may not have gone on until that decision, sent again then or later, answers with the request):"));
