@@ -254,7 +254,7 @@ test("a refused WP-05 approval may be for a transaction already received, which 
   );
   assert.ok(
     ruleViolation.includes(
-      "If they are the same, say the person started the run that sent it, so they may not approve it, and that another owner or an admin can approve it only if its bank transaction was not already received, which you cannot tell.",
+      "If they are the same, say the person started the run that sent it, so they may not approve it, and that another owner or an admin can approve it only if its bank transaction was not already received, which you cannot tell; they can also return it.",
     ),
   );
   assert.ok(
